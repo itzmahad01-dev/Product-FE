@@ -2,7 +2,9 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import "./ExpenseTracker.css";
 
-const API = "http://localhost:5500/api/expense";
+// Change these if your backend routes are different
+const GET_API = "https://product-be-ten.vercel.app/api/expenses";
+const POST_API =" https://product-be-ten.vercel.app/api/expense";
 
 const ExpenseTracker = () => {
   const [product, setProduct] = useState("");
@@ -14,10 +16,20 @@ const ExpenseTracker = () => {
   // Fetch Expenses
   const getExpenses = async () => {
     try {
-      const res = await axios.get(API);
-      setExpenses(res.data.expenses);
+      const res = await axios.get(GET_API);
+
+      console.log("Response:", res.data);
+
+      if (Array.isArray(res.data)) {
+        setExpenses(res.data);
+      } else if (Array.isArray(res.data.expenses)) {
+        setExpenses(res.data.expenses);
+      } else {
+        setExpenses([]);
+      }
     } catch (err) {
-      console.log(err);
+      console.error(err);
+      setExpenses([]);
     }
   };
 
@@ -51,9 +63,9 @@ const ExpenseTracker = () => {
     }
 
     try {
-      await axios.post(API, {
+      await axios.post(POST_API, {
         product,
-        price,
+        price: Number(price),
         date,
         day,
       });
@@ -65,37 +77,38 @@ const ExpenseTracker = () => {
 
       getExpenses();
     } catch (err) {
-      console.log(err);
+      console.error(err);
     }
   };
 
   // Delete Expense
   const deleteExpense = async (id) => {
     try {
-      await axios.delete(`${API}/${id}`);
+      await axios.delete(`${POST_API}/${id}`);
       getExpenses();
     } catch (err) {
-      console.log(err);
+      console.error(err);
     }
   };
 
-  // Group by Month
-  const groupedExpenses = expenses.reduce((acc, item) => {
-    const month = new Date(item.date).toLocaleString("default", {
-      month: "long",
-      year: "numeric",
-    });
+  // Group Expenses by Month
+  const groupedExpenses = (Array.isArray(expenses) ? expenses : []).reduce(
+    (acc, item) => {
+      const month = new Date(item.date).toLocaleString("default", {
+        month: "long",
+        year: "numeric",
+      });
 
-    if (!acc[month]) {
-      acc[month] = [];
-    }
+      if (!acc[month]) {
+        acc[month] = [];
+      }
 
-    acc[month].push(item);
+      acc[month].push(item);
 
-    return acc;
-  }, {});
-
-  return (
+      return acc;
+    },
+    {}
+  );  return (
     <div className="container">
       <h1>Expense Tracker</h1>
 
@@ -122,62 +135,67 @@ const ExpenseTracker = () => {
 
         <input
           type="text"
+          placeholder="Day"
           value={day}
           readOnly
-          placeholder="Day"
         />
 
         <button onClick={addExpense}>
           Add Expense
         </button>
-      </div>  
-          {Object.keys(groupedExpenses).map((month) => {
-        const total = groupedExpenses[month].reduce(
-          (sum, item) => sum + Number(item.price),
-          0
-        );
+      </div>
 
-        return (
-          <div key={month} className="month-section">
-            <h2>
-              {month} - Total: Rs. {total}
-            </h2>
+      {Object.keys(groupedExpenses).length === 0 ? (
+        <p style={{ textAlign: "center", marginTop: "20px" }}>
+          No Expenses Found
+        </p>
+      ) : (
+        Object.keys(groupedExpenses).map((month) => {
+          const total = groupedExpenses[month].reduce(
+            (sum, item) => sum + Number(item.price),
+            0
+          );
 
-            <table>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Price</th>
-                  <th>Date</th>
-                  <th>Day</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
+          return (
+            <div key={month} className="month-section">
+              <h2>
+                {month} - Total: Rs. {total}
+              </h2>
 
-              <tbody>
-                {groupedExpenses[month].map((item) => (
-                  <tr key={item._id}>
-                    <td>{item.product}</td>
-                    <td>Rs. {item.price}</td>
-                    <td>
-                      {new Date(item.date).toLocaleDateString()}
-                    </td>
-                    <td>{item.day}</td>
-                    <td>
-                      <button
-                        className="delete-btn"
-                        onClick={() => deleteExpense(item._id)}
-                      >
-                        Delete
-                      </button>
-                    </td>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Price</th>
+                    <th>Date</th>
+                    <th>Day</th>
+                    <th>Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        );
-      })}
+                </thead>
+
+                <tbody>
+                  {groupedExpenses[month].map((item) => (
+                    <tr key={item._id}>
+                      <td>{item.product}</td>
+                      <td>Rs. {item.price}</td>
+                      <td>{new Date(item.date).toLocaleDateString()}</td>
+                      <td>{item.day}</td>
+                      <td>
+                        <button
+                          className="delete-btn"
+                          onClick={() => deleteExpense(item._id)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })
+      )}
     </div>
   );
 };
